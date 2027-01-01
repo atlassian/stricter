@@ -1,4 +1,5 @@
 import { dirname } from 'path';
+import * as fs from 'fs';
 import type {
     FileData,
     FileToData,
@@ -86,6 +87,21 @@ export const processFiles = (
     const cachedFilesData = (cache.filesData || {}) as CachedStuff;
     const getHash = getHashFunction();
     const filesData = files.reduce((acc, filePath) => {
+        // Guard against directory paths that may be passed via the public API.
+        // fs.readFileSync throws EISDIR when called on a directory, which would
+        // crash the whole analysis run.  Silently skip any directory entry so
+        // callers do not need to pre-filter their file lists.
+        let stats: fs.Stats;
+        try {
+            stats = fs.statSync(filePath);
+        } catch (e) {
+            logger.error(`Unable to stat ${filePath}: ${(e as Error).message}`);
+            return acc;
+        }
+        if (stats.isDirectory()) {
+            return acc;
+        }
+
         acc[filePath] = readFileData(filePath, resolveImport, cachedFilesData, getHash, logger);
 
         return acc;
