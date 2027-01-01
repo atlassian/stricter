@@ -1,4 +1,5 @@
 import { EOL } from 'os';
+import * as path from 'path';
 import type { OnProjectArgument, RuleDefinition, RuleResultEntry } from '../../types';
 import type { Mapping } from './types';
 
@@ -13,7 +14,11 @@ const MESSAGE_HEADER =
     'the Graphviz format. You can use some online tool to visualize the graph ' +
     `(e.g. http://viz-js.com/ ).${EOL}${EOL}`;
 
-const getCommonPrefix = (strings: string[]) => {
+export const getCommonPrefix = (strings: string[]): string => {
+    if (strings.length === 0) {
+        return '';
+    }
+
     let commonPrefix = '';
     const minLength = strings.reduce((min, s) => Math.min(min, s.length), Number.MAX_VALUE);
 
@@ -24,6 +29,19 @@ const getCommonPrefix = (strings: string[]) => {
             break;
         }
     }
+
+    // The loop above stops at the first character that differs across strings.
+    // For a single-node self-reference cycle, every character is the same so
+    // the loop returns the entire file path (e.g. "src/A.js").  Trim the prefix
+    // back to the last directory separator so it is always a directory path.
+    // This ensures the DOT output shows the bare filename ("A.js") rather than
+    // the full path for single-file self-reference cycles, matching the behaviour
+    // for multi-file cycles where the common prefix already ends at a separator.
+    const lastSep = Math.max(commonPrefix.lastIndexOf('/'), commonPrefix.lastIndexOf(path.sep));
+    if (lastSep >= 0 && lastSep < commonPrefix.length - 1) {
+        commonPrefix = commonPrefix.substring(0, lastSep + 1);
+    }
+
     return commonPrefix;
 };
 
